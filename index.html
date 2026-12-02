@@ -33,6 +33,13 @@ h2{font:700 20px var(--fh);margin:26px 2px 10px;color:var(--accent)}
 .item.off{opacity:.5}.n{font-weight:600}.d{color:var(--sub);font-size:14px;margin-top:2px}
 .p{text-align:right;white-space:nowrap;font-weight:700;color:var(--accent)}
 .dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;border:2px solid}.v{border-color:#16a34a}.nv{border-color:#dc2626}
+.item.link{text-decoration:none;color:inherit;align-items:center}.item.link:active{opacity:.7}
+.thumb{width:64px;height:64px;border-radius:12px;object-fit:cover;flex:none;background:color-mix(in srgb,var(--text) 8%,transparent)}
+.coupon{border:2px dashed var(--accent);border-radius:18px;padding:18px;text-align:center;background:var(--card);margin:16px 0}
+.coupon.dead{opacity:.55;border-style:solid}.coupon.dead .co{text-decoration:line-through}
+.co{font:700 24px var(--fh);color:var(--accent)}
+.coupon button{margin:12px 0 4px;padding:10px 18px;border-radius:12px;border:0;background:var(--accent);color:var(--on);font:700 18px/1 var(--ff);letter-spacing:2px;cursor:pointer}
+.ex,.tc{color:var(--sub);font-size:14px;margin-top:6px}
 #msg{text-align:center;padding:50px 20px;color:var(--sub)}
 footer{text-align:center;padding:16px;font-size:12px;color:var(--sub)}footer a{color:var(--sub)}
 #fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:8;background:var(--accent);color:var(--on);border:0;border-radius:99px;padding:14px 22px;font:700 15px var(--ff);box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}
@@ -54,8 +61,8 @@ footer{text-align:center;padding:16px;font-size:12px;color:var(--sub)}footer a{c
 <button data-v="all" aria-pressed="true">All</button><button data-v="veg" aria-pressed="false">Veg</button><button data-v="nonveg" aria-pressed="false">Non-veg</button></div>
 </div></div>
 <div class="row" style="padding:0 16px"><div id="chips"></div></div>
-<main id="main"><div id="msg">Loading menu…</div></main>
-<footer><select id="demo" aria-label="Preview theme"></select><a id="rep" href="#">Report this menu</a></footer>
+<main id="main"><div id="msg">Loading…</div></main>
+<footer><div>Made with Gurtu</div><select id="demo" aria-label="Preview theme"></select><a id="rep" href="#">Report this page</a></footer>
 <button id="fab" hidden>Filter<b id="cnt">0</b></button>
 <div id="shade"></div>
 <div id="sheet" role="dialog" aria-label="Filter menu"><h2 style="margin-top:0">Categories</h2><div id="cats"></div>
@@ -69,7 +76,10 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=nu
 const P=new URLSearchParams(location.search),id=(P.get('m')||'').toLowerCase(),ck='menu:'+id;
 const S={q:'',veg:'all',cats:new Set(),avail:false};let M=null;
 $('rep').href='mailto:'+SUPPORT+'?subject='+encodeURIComponent('Report menu '+id);
+const safeUrl=u=>{try{const x=new URL(u);return['https:','http:','tel:','mailto:'].includes(x.protocol)?x.href:null}catch(e){return null}};
 const money=v=>typeof v==='number'?'₹'+v:String(v);
+const DEMO_LINKS={name:'Brew & Co',theme:'fresh',data:{tagline:'Follow us, order, find us',sections:[{title:'Links',items:[{name:'Instagram',url:'https://instagram.com'},{name:'Order on WhatsApp',url:'https://wa.me/'},{name:'Google Reviews',url:'https://google.com'},{name:'Call us',url:'tel:+910000000000'}]}]}};
+const DEMO_COUPON={name:'Brew & Co',theme:'honey',data:{tagline:'Thanks for visiting',coupon:{offer:'20% off your next coffee',code:'BREW20',expires:'31 Dec 2026',terms:'One use per customer. Show this screen at the counter.'},sections:[]}};
 const DEMO={name:'Spice Route Kitchen',theme:'noirgold',data:{tagline:'Hyderabadi flavours, made fresh',sections:[
 {title:'Biryanis',items:[{name:'Chicken Dum Biryani',price:249,desc:'Slow-cooked with saffron',veg:false},{name:'Paneer Biryani',price:219,veg:true},{name:'Veg Dum Biryani',price:189,veg:true},{name:'Mutton Biryani',price:329,veg:false,available:false}]},
 {title:'Starters',items:[{name:'Chicken 65',price:199,veg:false},{name:'Paneer Tikka',price:189,veg:true}]},
@@ -82,12 +92,21 @@ function vis(it){
  if(S.q&&!((it.name||'')+' '+(it.desc||'')).toLowerCase().includes(S.q))return false;return true}
 function paint(){
  const main=$('main');main.textContent='';let shown=0;const secs=M.data.sections||[];
+ const cp=M.data.coupon;
+ if(cp&&cp.offer){const t=Date.parse(cp.expires||''),dead=!isNaN(t)&&Date.now()>t+864e5,c=el('div','coupon'+(dead?' dead':''));c.append(el('div','co',cp.offer));
+  if(dead)c.append(el('div','ex','This coupon has expired'));
+  else{if(cp.code){const b=el('button',null,cp.code);b.type='button';b.title='Tap to copy';b.onclick=()=>{try{navigator.clipboard.writeText(cp.code);b.textContent='Copied ✓'}catch(e){}};c.append(b)}
+  if(cp.expires)c.append(el('div','ex','Valid until '+cp.expires))}
+  if(cp.terms)c.append(el('div','tc',cp.terms));
+  main.append(c);shown++}
  (M.data.sections||[]).forEach((s,i)=>{
   if(S.cats.size&&!S.cats.has(s.title))return;
   const items=(s.items||[]).filter(vis);if(!items.length)return;shown++;
   const t=el('h2',null,s.title);t.id='s'+i;main.append(t);
   items.forEach(it=>{
-   const row=el('div','item'+(it.available===false?' off':'')),l=el('div'),n=el('div','n');
+   const u=safeUrl(it.url),row=el(u?'a':'div','item'+(u?' link':'')+(it.available===false?' off':'')),l=el('div'),n=el('div','n');
+   if(u){row.href=u;row.target='_blank';row.rel='noopener noreferrer'}
+   const im=safeUrl(it.img);if(im&&/^https:/.test(im)){const g=el('img','thumb');g.src=im;g.loading='lazy';g.decoding='async';g.alt='';row.append(g)}
    if(typeof it.veg==='boolean')n.append(el('span','dot '+(it.veg?'v':'nv')));
    n.append(document.createTextNode(it.name||''));l.append(n);
    if(it.desc)l.append(el('div','d',it.desc));
@@ -95,6 +114,7 @@ function paint(){
    const p=el('div','p');
    if(it.variants&&it.variants.length)p.textContent=it.variants.map(v=>v.label+' '+money(v.price)).join(' · ');
    else if(it.price!=null&&it.price!=='')p.textContent=money(it.price);
+   if(u&&!p.textContent)p.textContent='↗';
    row.append(l,p);main.append(row)})});
  if(!shown)main.append(Object.assign(el('div',null,'No dishes match. Try clearing the filters.'),{id:'msg'}));
  $('cnt').textContent=S.cats.size+(S.avail?1:0);
@@ -108,6 +128,9 @@ function setup(m){
  if(m.data.tagline)h.append(el('p',null,m.data.tagline));
  const secs=m.data.sections||[];
  $('vegseg').hidden=!secs.some(s=>(s.items||[]).some(i=>typeof i.veg==='boolean'));
+ const kind=m.data.coupon?'coupon':(m.data.type||'menu'),total=secs.reduce((a,s)=>a+(s.items||[]).length,0);
+ $('q').placeholder=kind==='links'?'Search links':'Search dishes';
+ const qh=kind==='coupon'||(kind==='links'&&total<=8);$('q').hidden=qh;document.querySelector('.bar').hidden=qh&&$('vegseg').hidden;
  const c=$('cats');c.textContent='';
  secs.forEach(s=>{const lb=el('label','opt'),cb=document.createElement('input');cb.type='checkbox';cb.checked=S.cats.has(s.title);
   cb.onchange=()=>{cb.checked?S.cats.add(s.title):S.cats.delete(s.title);paint()};
@@ -128,13 +151,13 @@ $('fab').onclick=()=>open(true);$('shade').onclick=()=>open(false);$('show').onc
 $('avail').onchange=e=>{S.avail=e.target.checked;paint()};
 $('clr').onclick=()=>{S.cats.clear();S.avail=false;$('avail').checked=false;document.querySelectorAll('#cats input').forEach(x=>x.checked=false);paint()};
 if(P.get('demo')){
- const d=$('demo');d.style.display='inline-block';THEMES.forEach(t=>d.append(new Option(t,t)));d.value=DEMO.theme;
- d.onchange=()=>{document.body.dataset.theme=d.value};setup(DEMO);d.dispatchEvent(new Event('change'))}
-else if(!/^[a-z0-9]{8}$/.test(id))fail('Menu not found.');
+ const d=$('demo');d.style.display='inline-block';THEMES.forEach(t=>d.append(new Option(t,t)));const dm=P.get('demo')==='links'?DEMO_LINKS:P.get('demo')==='coupon'?DEMO_COUPON:DEMO;d.value=dm.theme;
+ d.onchange=()=>{document.body.dataset.theme=d.value};setup(dm);d.dispatchEvent(new Event('change'))}
+else if(!/^[a-z0-9]{8}$/.test(id))fail('Page not found.');
 else{let shown=false;
  try{const c=localStorage.getItem(ck);if(c){setup(JSON.parse(c));shown=true}}catch(e){}
  fetch(API+id).then(async r=>{
-  if(r.status===404){try{localStorage.removeItem(ck)}catch(e){}fail('This menu is no longer available.');return}
+  if(r.status===404){try{localStorage.removeItem(ck)}catch(e){}fail('This page is no longer available.');return}
   const m=await r.json();setup(m);try{localStorage.setItem(ck,JSON.stringify(m))}catch(e){}
- }).catch(()=>{if(!shown)fail('Could not load the menu. Check your connection.')})}
+ }).catch(()=>{if(!shown)fail('Could not load this page. Check your connection.')})}
 </script></body></html>
