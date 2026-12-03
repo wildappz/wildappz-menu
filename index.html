@@ -134,7 +134,7 @@ function paintSale(main,secs){
   sec.append(g);main.append(sec)})}
 function tick(){document.querySelectorAll('.tm').forEach(t=>{const ms=+t.dataset.end-Date.now();if(ms<=0){if(M)paint();return}
  const s=Math.floor(ms/1e3),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
- t.textContent='Ends in '+(d?d+'d ':'')+h+'h '+m+'m'+(d?'':' '+s%60+'s')})}
+ const z=n=>String(n).padStart(2,'0');t.textContent='Ends in '+(d?d+'d ':'')+z(h)+'h '+z(m)+'m '+z(s%60)+'s'})}
 setInterval(tick,1000);
 function paint(){
  const main=$('main');main.textContent='';let shown=0;const secs=M.data.sections||[];
