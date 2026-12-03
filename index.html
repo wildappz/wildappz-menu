@@ -126,7 +126,7 @@ function paintSale(main,secs){
   const g=el('div','grid');
   (s.items||[]).forEach(it=>{
    const u=dead?null:safeUrl(it.url),card=el(u?'a':'div','pc');if(u){card.href=u;card.target='_blank';card.rel='noopener noreferrer'}
-   if(okImg(it.img)){const i=el('img');i.src=it.img;i.loading='lazy';i.decoding='async';i.alt=it.name||'';card.append(i)}
+   if(okImg(it.img)){const i=el('img');i.referrerPolicy='no-referrer';i.onerror=()=>i.remove();i.src=it.img;i.loading='lazy';i.decoding='async';i.alt=it.name||'';card.append(i)}
    if(it.badge&&!dead)card.append(el('span','b',it.badge));
    const t=el('div','t');t.append(el('div','nm',it.name||''));
    if(it.price!=null&&it.price!==''){const pp=el('div');pp.append(el('span','np',money(it.price)));if(it.was!=null&&it.was!=='')pp.append(el('s',null,money(it.was)));t.append(pp)}
@@ -154,7 +154,7 @@ function paint(){
   items.forEach(it=>{
    const u=safeUrl(it.url),row=el(u?'a':'div','item'+(u?' link':'')+(it.available===false?' off':'')),l=el('div'),n=el('div','n');
    if(u){row.href=u;row.target='_blank';row.rel='noopener noreferrer'}
-   const im=safeUrl(it.img);if(im&&/^https:/.test(im)){const g=el('img','thumb');g.src=im;g.loading='lazy';g.decoding='async';g.alt='';row.append(g)}
+   const im=safeUrl(it.img);if(im&&/^https:/.test(im)){const g=el('img','thumb');g.referrerPolicy='no-referrer';g.onerror=()=>g.remove();g.src=im;g.loading='lazy';g.decoding='async';g.alt='';row.append(g)}
    if(typeof it.veg==='boolean')n.append(el('span','dot '+(it.veg?'v':'nv')));
    n.append(document.createTextNode(it.name||''));l.append(n);
    if(it.desc)l.append(el('div','d',it.desc));
