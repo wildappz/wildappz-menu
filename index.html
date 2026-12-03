@@ -36,6 +36,18 @@ h2{font:700 20px var(--fh);margin:26px 2px 10px;color:var(--accent)}
 .item.link{text-decoration:none;color:inherit;align-items:center}.item.link:active{opacity:.7}
 .thumb{width:64px;height:64px;border-radius:12px;object-fit:cover;flex:none;background:color-mix(in srgb,var(--text) 8%,transparent)}
 .coupon{border:2px dashed var(--accent);border-radius:18px;padding:18px;text-align:center;background:var(--card);margin:16px 0}
+.logo{max-height:76px;max-width:70%;object-fit:contain;margin:0 auto 8px;display:block}
+.sale.dead h2{text-decoration:line-through;opacity:.6}
+.promo{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:-2px 2px 12px}
+.pl{background:var(--accent);color:var(--on);border-radius:99px;padding:4px 12px;font-weight:700;font-size:14px}
+.promo button{border:2px dashed var(--accent);background:var(--card);color:var(--accent);border-radius:10px;padding:5px 12px;font:700 14px var(--ff);letter-spacing:1px;cursor:pointer}
+.tm{font-weight:700;font-variant-numeric:tabular-nums}.pe{font-weight:700;color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.pc{background:var(--card);border:1px solid color-mix(in srgb,var(--text) 8%,transparent);border-radius:16px;overflow:hidden;text-decoration:none;color:inherit;display:block;position:relative}
+.pc img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:color-mix(in srgb,var(--text) 8%,transparent)}
+.pc .b{position:absolute;top:8px;left:8px;background:var(--accent);color:var(--on);font:700 11px var(--ff);padding:3px 8px;border-radius:99px}
+.pc .t{padding:10px 12px}.pc .nm{font-weight:600}.pc .np{font-weight:700;color:var(--accent)}.pc s{color:var(--sub);margin-left:6px;font-size:14px}
+.sale.dead .pc{opacity:.5}
 .coupon.dead{opacity:.55;border-style:solid}.coupon.dead .co{text-decoration:line-through}
 .co{font:700 24px var(--fh);color:var(--accent)}
 .coupon button{margin:12px 0 4px;padding:10px 18px;border-radius:12px;border:0;background:var(--accent);color:var(--on);font:700 18px/1 var(--ff);letter-spacing:2px;cursor:pointer}
@@ -80,6 +92,12 @@ const safeUrl=u=>{try{const x=new URL(u);return['https:','http:','tel:','mailto:
 const money=v=>typeof v==='number'?'₹'+v:String(v);
 const DEMO_LINKS={name:'Brew & Co',theme:'fresh',data:{tagline:'Follow us, order, find us',sections:[{title:'Links',items:[{name:'Instagram',url:'https://instagram.com'},{name:'Order on WhatsApp',url:'https://wa.me/'},{name:'Google Reviews',url:'https://google.com'},{name:'Call us',url:'tel:+910000000000'}]}]}};
 const DEMO_COUPON={name:'Brew & Co',theme:'honey',data:{tagline:'Thanks for visiting',coupon:{offer:'20% off your next coffee',code:'BREW20',expires:'31 Dec 2026',terms:'One use per customer. Show this screen at the counter.'},sections:[]}};
+const IN=h=>new Date(Date.now()+h*36e5).toISOString();
+const ph=(c,t)=>'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="'+c+'"/><text x="100" y="125" font-size="70" text-anchor="middle">'+t+'</text></svg>');
+const DEMO_SALE={name:'Urban Threads',theme:'noirgold',data:{type:'sale',tagline:'Christmas Sale',sections:[
+{title:'Hoodies',promo:{label:'25% OFF',code:'HOOD25',ends:IN(70)},items:[{name:'Classic Hoodie',price:1499,was:1999,badge:'Best seller',img:ph('#3b3b3b','🧥'),url:'https://wa.me/'},{name:'Zip Hoodie',price:1699,was:2199,img:ph('#8b5e34','🧥'),url:'https://wa.me/'},{name:'Oversized Hoodie',price:1599,was:2099,img:ph('#2f5d50','🧥'),url:'https://wa.me/'},{name:'Cropped Hoodie',price:1399,was:1799,badge:'New',img:ph('#7a3b4a','🧥'),url:'https://wa.me/'}]},
+{title:'Sweatshirts',promo:{label:'FLAT 500 OFF',code:'SWEAT500',ends:IN(2)},items:[{name:'Crew Sweatshirt',price:1299,was:1799,img:ph('#44546a','👕'),url:'https://wa.me/'},{name:'Zip Sweatshirt',price:1399,was:1899,img:ph('#5a4a3a','👕'),url:'https://wa.me/'}]},
+{title:'Caps',promo:{label:'BUY 2 GET 1',code:'CAP3',ends:IN(-24)},items:[{name:'Logo Cap',price:499,img:ph('#222','🧢')}]}]}};
 const DEMO={name:'Spice Route Kitchen',theme:'noirgold',data:{tagline:'Hyderabadi flavours, made fresh',sections:[
 {title:'Biryanis',items:[{name:'Chicken Dum Biryani',price:249,desc:'Slow-cooked with saffron',veg:false},{name:'Paneer Biryani',price:219,veg:true},{name:'Veg Dum Biryani',price:189,veg:true},{name:'Mutton Biryani',price:329,veg:false,available:false}]},
 {title:'Starters',items:[{name:'Chicken 65',price:199,veg:false},{name:'Paneer Tikka',price:189,veg:true}]},
@@ -90,6 +108,32 @@ function vis(it){
  if(S.veg==='veg'&&it.veg!==true)return false;
  if(S.veg==='nonveg'&&it.veg!==false)return false;
  if(S.q&&!((it.name||'')+' '+(it.desc||'')).toLowerCase().includes(S.q))return false;return true}
+const okImg=u=>typeof u==='string'&&(/^https:\/\//.test(u)||(P.get('demo')&&/^data:image\//.test(u)));
+function paintSale(main,secs){
+ const now=Date.now(),L=[],D=[];
+ secs.forEach(s=>{const e=s.promo&&Date.parse(s.promo.ends||'');(e&&now>e?D:L).push([s,e])});
+ if(!L.length&&D.length)main.append(Object.assign(el('div',null,'This sale has ended. Thank you for visiting!'),{id:'msg'}));
+ [...L,...D].forEach(([s,e])=>{
+  const dead=!!(e&&now>e),sec=el('section','sale'+(dead?' dead':''));sec.append(el('h2',null,s.title));
+  const pr=s.promo;
+  if(pr){const b=el('div','promo');if(pr.label)b.append(el('span','pl',pr.label));
+   if(dead)b.append(el('span','pe','Offer ended'));
+   else{if(pr.code){const c=el('button',null,pr.code);c.type='button';c.title='Tap to copy';c.onclick=()=>{try{navigator.clipboard.writeText(pr.code);c.textContent='Copied ✓'}catch(x){}};b.append(c)}
+    if(e){const t=el('span','tm');t.dataset.end=e;b.append(t)}}
+   sec.append(b)}
+  const g=el('div','grid');
+  (s.items||[]).forEach(it=>{
+   const u=dead?null:safeUrl(it.url),card=el(u?'a':'div','pc');if(u){card.href=u;card.target='_blank';card.rel='noopener noreferrer'}
+   if(okImg(it.img)){const i=el('img');i.src=it.img;i.loading='lazy';i.decoding='async';i.alt=it.name||'';card.append(i)}
+   if(it.badge&&!dead)card.append(el('span','b',it.badge));
+   const t=el('div','t');t.append(el('div','nm',it.name||''));
+   if(it.price!=null&&it.price!==''){const pp=el('div');pp.append(el('span','np',money(it.price)));if(it.was!=null&&it.was!=='')pp.append(el('s',null,money(it.was)));t.append(pp)}
+   card.append(t);g.append(card)});
+  sec.append(g);main.append(sec)})}
+function tick(){document.querySelectorAll('.tm').forEach(t=>{const ms=+t.dataset.end-Date.now();if(ms<=0){if(M)paint();return}
+ const s=Math.floor(ms/1e3),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
+ t.textContent='Ends in '+(d?d+'d ':'')+h+'h '+m+'m'+(d?'':' '+s%60+'s')})}
+setInterval(tick,1000);
 function paint(){
  const main=$('main');main.textContent='';let shown=0;const secs=M.data.sections||[];
  const cp=M.data.coupon;
@@ -99,6 +143,7 @@ function paint(){
   if(cp.expires)c.append(el('div','ex','Valid until '+cp.expires))}
   if(cp.terms)c.append(el('div','tc',cp.terms));
   main.append(c);shown++}
+ if(M.data.type==='sale'){paintSale(main,secs);tick();return}
  (M.data.sections||[]).forEach((s,i)=>{
   if(S.cats.size&&!S.cats.has(s.title))return;
   const items=(s.items||[]).filter(vis);if(!items.length)return;shown++;
@@ -124,13 +169,16 @@ function paint(){
 function setup(m){
  M=m;const th=P.get('theme');
  document.body.dataset.theme=THEMES.includes(th)?th:(THEMES.includes(m.theme)?m.theme:'warm');
- document.title=m.name;const h=$('head');h.textContent='';h.append(el('h1',null,m.name));
+ document.title=m.name;const h=$('head');h.textContent='';
+ const br=m.data.brand||{},lg=/^https:\/\//.test(br.logo||'')?br.logo:null;
+ if(lg){const i=el('img','logo');i.src=lg;i.alt='';h.append(i)}
+ if(!(lg&&br.logoOnly))h.append(el('h1',null,m.name));
  if(m.data.tagline)h.append(el('p',null,m.data.tagline));
  const secs=m.data.sections||[];
  $('vegseg').hidden=!secs.some(s=>(s.items||[]).some(i=>typeof i.veg==='boolean'));
  const kind=m.data.coupon?'coupon':(m.data.type||'menu'),total=secs.reduce((a,s)=>a+(s.items||[]).length,0);
  $('q').placeholder=kind==='links'?'Search links':'Search dishes';
- const qh=kind==='coupon'||(kind==='links'&&total<=8);$('q').hidden=qh;document.querySelector('.bar').hidden=qh&&$('vegseg').hidden;
+ const qh=kind==='coupon'||kind==='sale'||(kind==='links'&&total<=8);$('q').hidden=qh;document.querySelector('.bar').hidden=qh&&$('vegseg').hidden;
  const c=$('cats');c.textContent='';
  secs.forEach(s=>{const lb=el('label','opt'),cb=document.createElement('input');cb.type='checkbox';cb.checked=S.cats.has(s.title);
   cb.onchange=()=>{cb.checked?S.cats.add(s.title):S.cats.delete(s.title);paint()};
@@ -140,8 +188,8 @@ function setup(m){
   const mk=(label,fn)=>{const b=el('button',null,label);b.type='button';b.onclick=fn;ch.append(b)};
   mk('All',()=>{S.cats.clear();paint()});
   secs.forEach(s=>mk(s.title,()=>{S.cats.clear();S.cats.add(s.title);paint()}));
-  ch.hidden=secs.length<2}
- $('fab').hidden=secs.length<2;paint()}
+  ch.hidden=secs.length<2||kind==='sale'}
+ $('fab').hidden=secs.length<2||kind==='sale';paint()}
 function fail(t){$('chips').textContent='';$('main').textContent='';$('main').append(Object.assign(el('div',null,t),{id:'msg'}));$('fab').hidden=true}
 $('q').oninput=e=>{S.q=e.target.value.trim().toLowerCase();if(M)paint()};
 document.querySelectorAll('#vegseg button').forEach(b=>b.onclick=()=>{S.veg=b.dataset.v;
@@ -151,7 +199,7 @@ $('fab').onclick=()=>open(true);$('shade').onclick=()=>open(false);$('show').onc
 $('avail').onchange=e=>{S.avail=e.target.checked;paint()};
 $('clr').onclick=()=>{S.cats.clear();S.avail=false;$('avail').checked=false;document.querySelectorAll('#cats input').forEach(x=>x.checked=false);paint()};
 if(P.get('demo')){
- const d=$('demo');d.style.display='inline-block';THEMES.forEach(t=>d.append(new Option(t,t)));const dm=P.get('demo')==='links'?DEMO_LINKS:P.get('demo')==='coupon'?DEMO_COUPON:DEMO;d.value=dm.theme;
+ const d=$('demo');d.style.display='inline-block';THEMES.forEach(t=>d.append(new Option(t,t)));const dm=P.get('demo')==='links'?DEMO_LINKS:P.get('demo')==='coupon'?DEMO_COUPON:P.get('demo')==='sale'?DEMO_SALE:DEMO;d.value=dm.theme;
  d.onchange=()=>{document.body.dataset.theme=d.value};setup(dm);d.dispatchEvent(new Event('change'))}
 else if(!/^[a-z0-9]{8}$/.test(id))fail('Page not found.');
 else{let shown=false;
