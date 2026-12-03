@@ -36,6 +36,7 @@ h2{font:700 20px var(--fh);margin:26px 2px 10px;color:var(--accent)}
 .item.link{text-decoration:none;color:inherit;align-items:center}.item.link:active{opacity:.7}
 .thumb{width:64px;height:64px;border-radius:12px;object-fit:cover;flex:none;background:color-mix(in srgb,var(--text) 8%,transparent)}
 .coupon{border:2px dashed var(--accent);border-radius:18px;padding:18px;text-align:center;background:var(--card);margin:16px 0}
+.pcl{font-weight:600;color:var(--sub);font-size:14px}.coupon .tm{margin-top:8px;color:var(--accent)}
 .logo{max-height:76px;max-width:70%;object-fit:contain;margin:0 auto 8px;display:block}
 .sale.dead h2{text-decoration:line-through;opacity:.6}
 .promo{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:-2px 2px 12px}
@@ -109,6 +110,7 @@ function vis(it){
  if(S.veg==='nonveg'&&it.veg!==false)return false;
  if(S.q&&!((it.name||'')+' '+(it.desc||'')).toLowerCase().includes(S.q))return false;return true}
 const okImg=u=>typeof u==='string'&&(/^https:\/\//.test(u)||(P.get('demo')&&/^data:image\//.test(u)));
+const endOf=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s);const d=m?new Date(+m[1],+m[2]-1,+m[3]):new Date(Date.parse(s));if(isNaN(d))return NaN;if(!d.getHours()&&!d.getMinutes())d.setHours(23,59,59);return d.getTime()};
 function paintSale(main,secs){
  const now=Date.now(),L=[],D=[];
  secs.forEach(s=>{const e=s.promo&&Date.parse(s.promo.ends||'');(e&&now>e?D:L).push([s,e])});
@@ -118,7 +120,7 @@ function paintSale(main,secs){
   const pr=s.promo;
   if(pr){const b=el('div','promo');if(pr.label)b.append(el('span','pl',pr.label));
    if(dead)b.append(el('span','pe','Offer ended'));
-   else{if(pr.code){const c=el('button',null,pr.code);c.type='button';c.title='Tap to copy';c.onclick=()=>{try{navigator.clipboard.writeText(pr.code);c.textContent='Copied ✓'}catch(x){}};b.append(c)}
+   else{if(pr.code){b.append(el('span','pcl','Promo code:'));const c=el('button',null,pr.code);c.type='button';c.title='Tap to copy';c.onclick=()=>{try{navigator.clipboard.writeText(pr.code);c.textContent='Copied ✓';setTimeout(()=>c.textContent=pr.code,1500)}catch(x){}};b.append(c)}
     if(e){const t=el('span','tm');t.dataset.end=e;b.append(t)}}
    sec.append(b)}
   const g=el('div','grid');
@@ -137,10 +139,11 @@ setInterval(tick,1000);
 function paint(){
  const main=$('main');main.textContent='';let shown=0;const secs=M.data.sections||[];
  const cp=M.data.coupon;
- if(cp&&cp.offer){const t=Date.parse(cp.expires||''),dead=!isNaN(t)&&Date.now()>t+864e5,c=el('div','coupon'+(dead?' dead':''));c.append(el('div','co',cp.offer));
+ if(cp&&cp.offer){const t=endOf(cp.expires||''),dead=!isNaN(t)&&Date.now()>t,c=el('div','coupon'+(dead?' dead':''));c.append(el('div','co',cp.offer));
   if(dead)c.append(el('div','ex','This coupon has expired'));
-  else{if(cp.code){const b=el('button',null,cp.code);b.type='button';b.title='Tap to copy';b.onclick=()=>{try{navigator.clipboard.writeText(cp.code);b.textContent='Copied ✓'}catch(e){}};c.append(b)}
-  if(cp.expires)c.append(el('div','ex','Valid until '+cp.expires))}
+  else{if(cp.code){c.append(el('div','pcl','Promo code:'));const b=el('button',null,cp.code);b.type='button';b.title='Tap to copy';b.onclick=()=>{try{navigator.clipboard.writeText(cp.code);b.textContent='Copied ✓';setTimeout(()=>b.textContent=cp.code,1500)}catch(e){}};c.append(b)}
+  if(cp.expires)c.append(el('div','ex','Valid until '+cp.expires));
+  if(!isNaN(t)){const tm=el('div','tm');tm.dataset.end=t;c.append(tm)}}
   if(cp.terms)c.append(el('div','tc',cp.terms));
   main.append(c);shown++}
  if(M.data.type==='sale'){paintSale(main,secs);tick();return}
@@ -165,6 +168,7 @@ function paint(){
  $('cnt').textContent=S.cats.size+(S.avail?1:0);
  const ch=$('chips');if(ch)[...ch.children].forEach((b,i)=>b.setAttribute('aria-pressed',i===0?S.cats.size===0:S.cats.has(b.textContent)));
  document.querySelectorAll('#cats input').forEach((x,i)=>{if(secs[i])x.checked=S.cats.has(secs[i].title)});
+ tick();
 }
 function setup(m){
  M=m;const th=P.get('theme');
