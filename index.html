@@ -64,6 +64,8 @@ body[data-theme=dark] .offer,body[data-theme=noirgold] .offer{--g2:color-mix(in 
 .offer .tm{font-size:12px;letter-spacing:.03em}
 .o-text{font:700 20px/1.25 var(--fh);margin:10px 0 12px}
 .o-cta{border:0;border-radius:99px;padding:8px 16px;background:var(--on);color:var(--accent);font:700 14px var(--ff);cursor:pointer}
+.offer.hasimg{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.5);background-size:cover;background-position:center;min-height:150px}
+.offer.hasimg .o-cta{text-shadow:none;background:#fff;color:#111}
 @media(prefers-reduced-motion:reduce){.offer::after{animation:none}}
 .spl{margin:6px 0 8px}
 .bd{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;background:var(--accent);color:var(--on);font:700 11px var(--ff);vertical-align:2px}
@@ -85,6 +87,22 @@ footer{text-align:center;padding:16px;font-size:12px;color:var(--sub)}footer a{c
 .act{display:flex;gap:10px;margin-top:14px}.act button{flex:1;padding:12px;border-radius:12px;border:1px solid var(--accent);font:700 15px var(--ff);cursor:pointer;background:var(--bg);color:var(--accent)}.act .go{background:var(--accent);color:var(--on)}
 #demo{display:none;margin:10px auto 0}
 @media(prefers-reduced-motion:reduce){#sheet{transition:none}}
+/* contact buttons, opening status, happy hour, booking */
+#acts{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:14px 0 0}
+#acts a{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:99px;background:var(--accent);color:var(--on);font:700 14px var(--ff);text-decoration:none}
+#acts a.alt{background:var(--card);color:var(--accent);border:1px solid var(--accent)}
+#adr{margin:10px 0 0;font-size:13px;color:var(--sub)}
+#status{margin:10px 0 0;font:700 13px var(--ff)}
+#status.open{color:#16a34a}#status.closed{color:#dc2626}
+.hhb{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:8px 0 12px;padding:12px 16px;border-radius:16px;font-weight:700}
+.hhb.on{background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;box-shadow:0 8px 22px rgba(239,68,68,.3)}
+.hhb.wait{background:var(--card);border:2px dashed var(--accent);color:var(--accent)}
+.hhb .tm{font-size:13px}
+.hh-tag{background:#ef4444;color:#fff}
+.bk{display:inline-block;margin-top:8px;padding:5px 14px;border-radius:99px;background:var(--accent);color:var(--on);font:700 13px var(--ff);text-decoration:none}
+.confetti{position:fixed;top:-30px;z-index:50;font-size:24px;pointer-events:none;animation:fall 2.4s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.9}}
+@media(prefers-reduced-motion:reduce){.confetti{display:none}}
 </style></head>
 <body data-theme="warm">
 <header id="head"></header>
@@ -105,10 +123,31 @@ const THEMES=['warm','dark','fresh','coffee','classic','lightred','noirgold','ho
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const P=new URLSearchParams(location.search),id=(P.get('m')||'').toLowerCase(),ck='menu:'+id;
-const S={q:'',veg:'all',cats:new Set(),avail:false};let M=null;
+const S={q:'',veg:'all',cats:new Set(),avail:false,hh:null};let M=null,HS=null,EFF=false,partied=false;
 $('rep').href='mailto:'+SUPPORT+'?subject='+encodeURIComponent('Report menu '+id);
 const safeUrl=u=>{try{const x=new URL(u);return['https:','http:','tel:','mailto:'].includes(x.protocol)?x.href:null}catch(e){return null}};
 const money=v=>typeof v==='number'?'₹'+v:String(v);
+/* ---- India time helpers (opening hours + happy hour are always IST) ---- */
+const DAYN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const ist=()=>{const p={};new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Kolkata',weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).formatToParts(new Date()).forEach(x=>p[x.type]=x.value);return{d:DAYN.indexOf(p.weekday),m:(+p.hour%24)*60+(+p.minute),s:+p.second}};
+const tmin=s=>{const a=String(s||'').split(':');return(+a[0]||0)*60+(+a[1]||0)};
+const f12=m=>{m%=1440;const h=Math.floor(m/60),mm=m%60,h12=h%12||12;return h12+(mm?':'+String(mm).padStart(2,'0'):'')+' '+(h<12?'AM':'PM')};
+const inMs=(min,n)=>Date.now()+(min*60-n.s)*1000;
+/* happy hour state: {on, endsAt} or {on:false, startsAt, startMin, k} */
+function happyState(hp){
+ if(!hp||!hp.start||!hp.end)return null;
+ const days=Array.isArray(hp.days)&&hp.days.length?hp.days.map(Number):[0,1,2,3,4,5,6];
+ const s=tmin(hp.start),e=tmin(hp.end),n=ist();let on=false,left=0;
+ if(e>s){if(days.includes(n.d)&&n.m>=s&&n.m<e){on=true;left=e-n.m}}
+ else{if(days.includes(n.d)&&n.m>=s){on=true;left=1440-n.m+e}else if(days.includes((n.d+6)%7)&&n.m<e){on=true;left=e-n.m}}
+ if(on)return{on:true,endsAt:inMs(left,n)};
+ for(let k=0;k<=7;k++){const dd=(n.d+k)%7;if(!days.includes(dd))continue;const mins=k*1440+s-n.m;if(mins>0)return{on:false,startsAt:inMs(mins,n),startMin:s,k,day:dd}}
+ return null}
+function openState(h){
+ if(!h||!h.open||!h.close)return null;
+ const o=tmin(h.open),c=tmin(h.close),n=ist();
+ const isOpen=c>o?(n.m>=o&&n.m<c):(n.m>=o||n.m<c);
+ return isOpen?{open:true,txt:'Open now · closes '+f12(c)}:{open:false,txt:'Closed now · opens '+f12(o)}}
 const DEMO_LINKS={name:'Brew & Co',theme:'fresh',data:{tagline:'Follow us, order, find us',sections:[{title:'Links',items:[{name:'Instagram',url:'https://instagram.com'},{name:'Order on WhatsApp',url:'https://wa.me/'},{name:'Google Reviews',url:'https://google.com'},{name:'Call us',url:'tel:+910000000000'}]}]}};
 const DEMO_COUPON={name:'Brew & Co',theme:'honey',data:{tagline:'Thanks for visiting',coupon:{offer:'20% off your next coffee',code:'BREW20',expires:'31 Dec 2026',terms:'One use per customer. Show this screen at the counter.'},sections:[]}};
 const IN=h=>new Date(Date.now()+h*36e5).toISOString();
@@ -120,13 +159,17 @@ const DEMO_SALE={name:'Urban Threads',theme:'noirgold',data:{type:'sale',tagline
 {title:'Hoodies',promo:{label:'25% OFF',code:'HOOD25',ends:IN(70)},items:[{name:'Classic Hoodie',price:1499,was:1999,badge:'Best seller',img:ph('#3b3b3b','🧥'),url:'https://wa.me/'},{name:'Zip Hoodie',price:1699,was:2199,img:ph('#8b5e34','🧥'),url:'https://wa.me/'},{name:'Oversized Hoodie',price:1599,was:2099,img:ph('#2f5d50','🧥'),url:'https://wa.me/'},{name:'Cropped Hoodie',price:1399,was:1799,badge:'New',img:ph('#7a3b4a','🧥'),url:'https://wa.me/'}]},
 {title:'Sweatshirts',promo:{label:'FLAT 500 OFF',code:'SWEAT500',ends:IN(2)},items:[{name:'Crew Sweatshirt',price:1299,was:1799,img:ph('#44546a','👕'),url:'https://wa.me/'},{name:'Zip Sweatshirt',price:1399,was:1899,img:ph('#5a4a3a','👕'),url:'https://wa.me/'}]},
 {title:'Caps',promo:{label:'BUY 2 GET 1',code:'CAP3',ends:IN(-24)},items:[{name:'Logo Cap',price:499,img:ph('#222','🧢')}]}]}};
-const DEMO={name:'Spice Route Kitchen',theme:'noirgold',data:{tagline:'Hyderabadi flavours, made fresh',notice:'Today: any Biryani + drink for ₹199',noticeUntil:todayIST(),sections:[
-{title:'Biryanis',items:[{name:'Chicken Dum Biryani',price:249,was:299,badge:"Chef's special",special:todayIST(),desc:'Slow-cooked with saffron',veg:false},{name:'Paneer Biryani',price:219,veg:true},{name:'Veg Dum Biryani',price:189,veg:true},{name:'Mutton Biryani',price:329,veg:false,available:false}]},
+const DEMO={name:'Spice Route Kitchen',theme:'noirgold',data:{btype:'restaurant',tagline:'Hyderabadi flavours, made fresh',notice:'Today: any Biryani + drink for ₹199',noticeUntil:todayIST(),noticeImg:ph('#7a3b1a','🍛'),
+contact:{phone:'+919876543210',whatsapp:'919876543210',address:'Road No. 1, Banjara Hills, Hyderabad'},
+hours:{open:'11:00',close:'23:30'},happy:{days:[0,1,2,3,4,5,6],start:'00:00',end:'23:59'},
+sections:[
+{title:'Biryanis',items:[{name:'Chicken Dum Biryani',price:249,was:299,badge:"Chef's special",special:todayIST(),desc:'Slow-cooked with saffron',veg:false,hh:true},{name:'Paneer Biryani',price:219,veg:true},{name:'Veg Dum Biryani',price:189,veg:true,hh:true},{name:'Mutton Biryani',price:329,veg:false,available:false}]},
 {title:'Starters',items:[{name:'Chicken 65',price:199,veg:false},{name:'Paneer Tikka',price:189,veg:true,special:todayIST()},{name:'Old special (ended)',price:99,special:'2020-01-01'}]},
 {title:'Desserts',items:[{name:'Double Ka Meetha',price:99,veg:true},{name:'Qubani Ka Meetha',price:119,veg:true}]},
-{title:'Beverages',items:[{name:'Irani Chai',variants:[{label:'S',price:20},{label:'L',price:35}],veg:true},{name:'Sweet Lassi',price:79,veg:true}]}]}};
+{title:'Beverages',items:[{name:'Irani Chai',variants:[{label:'S',price:20},{label:'L',price:35}],veg:true},{name:'Sweet Lassi',price:79,veg:true,hh:true}]}]}};
 function vis(it){
  if(S.avail&&it.available===false)return false;
+ if(EFF&&!it.hh)return false;
  if(S.veg==='veg'&&it.veg!==true)return false;
  if(S.veg==='nonveg'&&it.veg!==false)return false;
  if(S.q&&!((it.name||'')+' '+(it.desc||'')).toLowerCase().includes(S.q))return false;return true}
@@ -167,10 +210,18 @@ function specialCard(it){
  c.append(t);return c}
 function tick(){document.querySelectorAll('.tm').forEach(t=>{const ms=+t.dataset.end-Date.now();if(ms<=0){if(M)paint();return}
  const s=Math.floor(ms/1e3),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
- const z=n=>String(n).padStart(2,'0');t.textContent='Ends in '+(d?d+'d ':'')+z(h)+'h '+z(m)+'m '+z(s%60)+'s'})}
+ const z=n=>String(n).padStart(2,'0');t.textContent=(t.dataset.pre||'Ends in ')+(d?d+'d ':'')+z(h)+'h '+z(m)+'m '+z(s%60)+'s'})}
 setInterval(tick,1000);
-function offerCard(text,until,label){
+function status(){const s=$('status');if(!s||!M)return;const o=openState(M.data.hours);if(!o){s.hidden=true;return}s.hidden=false;s.className=o.open?'open':'closed';s.textContent=(o.open?'● ':'● ')+o.txt}
+setInterval(status,30000);
+function party(){
+ if(partied||matchMedia('(prefers-reduced-motion:reduce)').matches)return;partied=true;
+ const E=['🎉','🍹','✨','🥳','🍻','🎊'];
+ for(let i=0;i<26;i++){const c=el('span','confetti',E[i%E.length]);c.style.left=Math.random()*100+'vw';c.style.animationDelay=Math.random()*.8+'s';c.style.fontSize=(18+Math.random()*16)+'px';document.body.append(c);setTimeout(()=>c.remove(),3500)}}
+function offerCard(text,until,label,img){
  const c=el('div','offer');c.tabIndex=0;c.setAttribute('role','button');
+ const iu=okImg(img)?img:null;
+ if(iu){const u=iu.startsWith('data:')?iu:safeUrl(iu);if(u){c.classList.add('hasimg');c.style.backgroundImage='linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.6)),url("'+u+'")'}}
  const top=el('div','o-top');
  top.append(el('span','o-tag',!until?'★ OFFER':until===todayIST()?'★ TODAY ONLY':'★ LIMITED OFFER'));
  if(until){const e=Date.parse(until+'T23:59:59+05:30');if(!isNaN(e)){const t=el('span','tm');t.dataset.end=e;top.append(t)}}
@@ -179,8 +230,17 @@ function offerCard(text,until,label){
  const go=()=>{const t=$('spl')||$('s0');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})};
  c.onclick=go;c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}};
  return c}
+function hhBar(){
+ const b=el('div','hhb '+(EFF?'on':'wait'));
+ if(HS.on){b.append(el('span',null,EFF?'🎉 Happy hour is on':'🎉 Happy hour is on · showing all items'));const t=el('span','tm');t.dataset.end=HS.endsAt;t.dataset.pre='Ends in ';b.append(t)}
+ else{const when=HS.k===0?'':HS.k===1?' tomorrow':' on '+DAYN[HS.day];b.append(el('span',null,'Happy hour starts at '+f12(HS.startMin)+when));const t=el('span','tm');t.dataset.end=HS.startsAt;t.dataset.pre='Starts in ';b.append(t)}
+ return b}
 function paint(){
  const main=$('main');main.textContent='';let shown=0;const secs=M.data.sections||[];
+ const isMenu=!M.data.type||M.data.type==='menu';
+ HS=isMenu?happyState(M.data.happy):null;
+ const anyHH=secs.some(s=>(s.items||[]).some(i=>i.hh));
+ EFF=!!(HS&&HS.on&&anyHH&&S.hh!==false);
  const cp=M.data.coupon;
  if(cp&&cp.offer){const t=endOf(cp.expires||''),dead=!isNaN(t)&&Date.now()>t,c=el('div','coupon'+(dead?' dead':''));c.append(el('div','co',cp.offer));
   if(dead)c.append(el('div','ex','This coupon has expired'));
@@ -190,15 +250,17 @@ function paint(){
   if(cp.terms)c.append(el('div','tc',cp.terms));
   main.append(c);shown++}
  if(M.data.type==='sale'){paintSale(main,secs);tick();return}
- if(!M.data.type||M.data.type==='menu'){
+ if(isMenu){
+  if(HS&&anyHH){main.append(hhBar());if(HS.on&&EFF)party()}
   const nt=M.data.notice;
   const hasSp=secs.some(s=>(s.items||[]).some(it=>live(it.special)&&vis(it)));
-  if(nt&&(!M.data.noticeUntil||live(M.data.noticeUntil))){main.append(offerCard(nt,M.data.noticeUntil,hasSp?'See today’s specials ↓':'See the menu ↓'));shown++}
+  if(nt&&(!M.data.noticeUntil||live(M.data.noticeUntil))){main.append(offerCard(nt,M.data.noticeUntil,hasSp?'See today’s specials ↓':'See the menu ↓',M.data.noticeImg));shown++}
   if(!S.q&&!S.cats.size){
    const sp=secs.flatMap(s=>(s.items||[]).filter(it=>live(it.special)&&vis(it)));
    if(sp.length){shown++;const w=el('section','spl');w.id='spl';w.append(el('h2',null,"Today's specials"));const g=el('div','grid');sp.forEach(it=>g.append(specialCard(it)));w.append(g);main.append(w)}
   }
  }
+ const ct=M.data.contact||{},bookUrl=ct.whatsapp?waUrl(ct.whatsapp,''):(ct.phone?telUrl(ct.phone):null);
  (M.data.sections||[]).forEach((s,i)=>{
   if(S.cats.size&&!S.cats.has(s.title))return;
   const items=(s.items||[]).filter(vis);if(!items.length)return;shown++;
@@ -210,9 +272,12 @@ function paint(){
    if(typeof it.veg==='boolean')n.append(el('span','dot '+(it.veg?'v':'nv')));
    n.append(document.createTextNode(it.name||''));
    if(it.badge)n.append(el('span','bd',it.badge));else if(live(it.special))n.append(el('span','bd','Special'));
+   if(it.hh&&HS)n.append(el('span','bd hh-tag','Happy hour'));
    l.append(n);
+   if(it.dur)l.append(el('div','d',it.dur+' min'));
    if(it.desc)l.append(el('div','d',it.desc));
    if(it.available===false)l.append(el('div','d','Not available right now'));
+   if(M.data.btype==='salon'&&!u&&bookUrl&&it.available!==false){const a=el('a','bk','Book');a.href=ct.whatsapp?waUrl(ct.whatsapp,'Hi, I would like to book: '+(it.name||'')):bookUrl;a.target='_blank';a.rel='noopener noreferrer';l.append(a)}
    const p=el('div','p');
    if(it.variants&&it.variants.length)p.textContent=it.variants.map(v=>v.label+' '+money(v.price)).join(' · ');
    else if(it.price!=null&&it.price!==''){if(it.was!=null&&it.was!=='')p.append(el('span','was',money(it.was)));p.append(document.createTextNode(money(it.price)))}
@@ -220,10 +285,13 @@ function paint(){
    row.append(l,p);main.append(row)})});
  if(!shown)main.append(Object.assign(el('div',null,'No dishes match. Try clearing the filters.'),{id:'msg'}));
  $('cnt').textContent=S.cats.size+(S.avail?1:0);
- [...$('chips').querySelectorAll('button')].forEach(b=>{const k=b.dataset.k;b.setAttribute('aria-pressed',k==='all'?(S.veg==='all'&&!S.cats.size):k==='veg'?S.veg==='veg':k==='nonveg'?S.veg==='nonveg':S.cats.has(k.slice(2)))});
+ [...$('chips').querySelectorAll('button')].forEach(b=>{const k=b.dataset.k;b.setAttribute('aria-pressed',k==='all'?(S.veg==='all'&&!S.cats.size&&!EFF):k==='hh'?EFF:k==='veg'?S.veg==='veg':k==='nonveg'?S.veg==='nonveg':S.cats.has(k.slice(2)))});
  document.querySelectorAll('#cats input').forEach((x,i)=>{if(secs[i])x.checked=S.cats.has(secs[i].title)});
- tick();
+ tick();status();
 }
+const digits=s=>String(s||'').replace(/[^\d]/g,'');
+const waUrl=(n,msg)=>{let d=digits(n);if(d.length===10)d='91'+d;return d?'https://wa.me/'+d+(msg?'?text='+encodeURIComponent(msg):''):null};
+const telUrl=n=>{const d=String(n||'').replace(/[^\d+]/g,'');return d?'tel:'+d:null};
 function setup(m){
  M=m;const th=P.get('theme');
  document.body.dataset.theme=THEMES.includes(th)?th:(THEMES.includes(m.theme)?m.theme:'warm');
@@ -232,10 +300,20 @@ function setup(m){
  if(lg){const i=el('img','logo');i.src=lg;i.alt='';h.append(i)}
  if(!(lg&&br.logoOnly))h.append(el('h1',null,m.name));
  if(m.data.tagline)h.append(el('p',null,m.data.tagline));
+ const st=el('div',null);st.id='status';st.hidden=true;h.append(st);
+ const ct=m.data.contact||{};
+ if(ct.address)h.append(Object.assign(el('div',null,ct.address),{id:'adr'}));
+ const acts=el('div',null);acts.id='acts';
+ const add=(txt,href,alt)=>{const u=href&&safeUrl(href);if(!u)return;const a=el('a',alt?'alt':null,txt);a.href=u;if(!u.startsWith('tel:')){a.target='_blank';a.rel='noopener noreferrer'}acts.append(a)};
+ add('📞 Call',ct.phone&&telUrl(ct.phone));
+ add('💬 WhatsApp',ct.whatsapp&&waUrl(ct.whatsapp,''),true);
+ add('📍 Directions',ct.map||(ct.address?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(ct.address):null),true);
+ if(acts.children.length)h.append(acts);
  const secs=m.data.sections||[];
  const hasVeg=secs.some(s=>(s.items||[]).some(i=>typeof i.veg==='boolean'));
  const kind=m.data.coupon?'coupon':(m.data.type||'menu'),total=secs.reduce((a,s)=>a+(s.items||[]).length,0);
- $('q').placeholder=kind==='links'?'Search links':'Search dishes';
+ const bt=m.data.btype,noun=bt==='salon'||bt==='clinic'||bt==='gym'?'services':bt==='shop'||bt==='bakery'?'products':bt==='bar'?'drinks':'dishes';
+ $('q').placeholder=kind==='links'?'Search links':'Search '+noun;$('q').setAttribute('aria-label',$('q').placeholder);
  const qh=kind==='coupon'||kind==='sale'||(kind==='links'&&total<=8);$('q').hidden=qh;
  const c=$('cats');c.textContent='';
  secs.forEach(s=>{const lb=el('label','opt'),cb=document.createElement('input');cb.type='checkbox';cb.checked=S.cats.has(s.title);
@@ -243,16 +321,19 @@ function setup(m){
   lb.append(cb,el('span',null,s.title),el('i',null,(s.items||[]).length));c.append(lb)});
  const ch=$('chips');ch.textContent='';
  const mk=(label,key,cls,fn)=>{const b=el('button',cls||null,label);b.type='button';b.dataset.k=key;b.onclick=fn;ch.append(b)};
- mk('All','all','',()=>{S.veg='all';S.cats.clear();paint()});
+ const hasHH=!!(m.data.happy&&secs.some(s=>(s.items||[]).some(i=>i.hh)));
+ /* "All items" removes the happy hour filter; "Happy hour" puts it back */
+ mk(hasHH?'All items':'All','all','',()=>{S.veg='all';S.cats.clear();if(hasHH)S.hh=false;paint()});
+ if(hasHH)mk('🎉 Happy hour','hh','',()=>{S.hh=!EFF;paint()});
  if(hasVeg){
   mk('Veg','veg','cv',()=>{S.veg=S.veg==='veg'?'all':'veg';paint()});
   mk('Non-veg','nonveg','cn',()=>{S.veg=S.veg==='nonveg'?'all':'nonveg';paint()});
  }
  if(secs.length>=2&&kind!=='sale'){
-  if(hasVeg)ch.append(el('span','sep'));
+  if(hasVeg||hasHH)ch.append(el('span','sep'));
   secs.forEach(s=>mk(s.title,'c:'+s.title,'',()=>{if(S.cats.size===1&&S.cats.has(s.title))S.cats.clear();else{S.cats.clear();S.cats.add(s.title)}paint()}));
  }
- const showCh=kind!=='sale'&&kind!=='coupon'&&(hasVeg||secs.length>=2);
+ const showCh=kind!=='sale'&&kind!=='coupon'&&(hasVeg||hasHH||secs.length>=2);
  ch.hidden=!showCh;document.querySelector('.bar').hidden=qh&&!showCh;
  $('fab').hidden=secs.length<2||kind==='sale';paint()}
 function fail(t){$('chips').textContent='';$('main').textContent='';$('main').append(Object.assign(el('div',null,t),{id:'msg'}));$('fab').hidden=true}
